@@ -20,6 +20,7 @@ The numbers are independent.
 | ADR                                                   | Title                                                                   | Status   |
 | ----------------------------------------------------- | ----------------------------------------------------------------------- | -------- |
 | [0001](0001-nextjs-frontend-with-direct-api-calls.md) | Next.js frontend in a separate repository, calling the backend directly | Accepted |
+| [0002](0002-security-headers-and-static-csp.md)       | Security headers and a static Content Security Policy (no nonces)       | Accepted |
 
 ## Template
 

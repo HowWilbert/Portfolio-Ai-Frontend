@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
+First release: the recruiter chat MVP.
+
+### Added — F3: answer trust, errors and deployment
+
+- Status badge on every answer: Verified answer, Partial answer, Not in
+  profile, Couldn't verify (with hover descriptions and screen-reader text).
+- Expandable verified sources under each answer (native `<details>`): type,
+  title, page or section, and the exact quote.
+- **Try again** on the latest failed question (when retrying can help); the
+  error is replaced by the new attempt.
+- `app/error.tsx` (generic fallback with retry) and `app/not-found.tsx`.
+- Security headers on all routes: Content Security Policy (scripts from this
+  site only; network requests only to this site and the backend), no
+  framing, `nosniff`, strict referrer policy, Permissions-Policy
+  ([ADR-0002](docs/ADR/0002-security-headers-and-static-csp.md)).
+- Reduced-motion support for animations.
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Vercel setup, environment
+  variables, backend CORS, verification checklist, rollback,
+  troubleshooting.
+- 23 new tests (93 total).
+
+### Verified (F3)
+
+- End to end in headless Chrome against a local backend: a suggested question
+  returns a real answer with its status and sources; no console or CSP
+  errors; no horizontal scrolling at 390 px (phone) width.
+- Security headers present in the production build; unknown URLs return 404
+  with the custom page.
+
 ### Added — F2: chat interface (2026-11-29)
 
 - Chat panel on the home page: suggested starter questions, conversation

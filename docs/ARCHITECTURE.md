@@ -117,15 +117,17 @@ page.tsx (Server Component, static)
 └── ChatPanel                  owns useChat()
     ├── SuggestedQuestions     before the first message
     ├── MessageList            role="log"; auto-scrolls; loading indicator
-    │   └── MessageItem        user / assistant / error message
+    │   └── MessageItem        user / assistant / error (+ Try again)
+    │       ├── StatusBadge    how far to trust the answer
+    │       └── SourceList     verified quotes in a <details> disclosure
     └── ChatInput              textarea + Send (sticky at the bottom)
 ```
 
 ### State (`useChat`)
 
 - `messages`: a discriminated union of `user`, `assistant` (the full
-  `ChatAnswer`, so F3 can show status and sources) and `error` (friendly text
-  only).
+  `ChatAnswer`: answer, status and sources) and `error` (friendly text, the
+  failed question, and whether retrying can help).
 - `pending`: true while one question is in flight.
 - **One question at a time.** The in-flight request is tracked in a ref, so
   even two submissions within one render can't start two requests. The
@@ -150,6 +152,35 @@ page.tsx (Server Component, static)
 | 800+ characters         | Counter shown (`850 / 1000`); hard limit 1,000 (`maxLength`, matches backend) |
 | While pending           | Typing allowed; sending disabled; text kept                                   |
 
+### Answer status and sources
+
+The backend decides each answer's status after verifying its citations. The
+UI must always show it (handoff principle: never overstate the candidate):
+
+| Status               | Badge                   | Meaning shown on hover                        |
+| -------------------- | ----------------------- | --------------------------------------------- |
+| `answered`           | Verified answer (green) | Every claim is supported by the cited sources |
+| `partially_answered` | Partial answer (amber)  | Only part of the question is covered          |
+| `not_found`          | Not in profile (grey)   | The profile doesn't contain this              |
+| `unverified`         | Couldn't verify (red)   | No verifiable support; no answer given        |
+
+Sources are collapsed under "Show N sources" (native `<details>`: keyboard
+and screen-reader accessible without JavaScript). Each one shows its type
+(Profile / Document), title, location (page or section) and the exact quote
+the backend verified.
+
+### Errors and retry
+
+- Failed questions show a friendly message (`errorMessages.ts`).
+- **Try again** appears only on the **latest** message, only when it is an
+  error that retrying can fix (not `invalid_question` or `not_configured`),
+  and only while nothing is pending. Retrying replaces the error with the new
+  attempt, so the question isn't duplicated and the answer can't appear out
+  of place higher up.
+- Unexpected rendering errors are caught by `app/error.tsx` (generic message
+  and a retry button; no technical details). Unknown URLs show
+  `app/not-found.tsx`.
+
 ### Accessibility
 
 - The conversation is an ordered list with `role="log"`, so screen readers
@@ -159,6 +190,10 @@ page.tsx (Server Component, static)
   `aria-hidden`.
 - The textarea has a (visually hidden) label; buttons have visible focus
   outlines; colours meet contrast in light and dark mode.
+- Status badges include visually hidden text ("Answer status: ..."), so the
+  meaning doesn't depend on colour.
+- Animations (loading dots, connection pulse) run only when the user hasn't
+  asked for reduced motion (`motion-safe:`).
 
 ## 6. Configuration
 
@@ -181,6 +216,12 @@ design.
 - **CORS is enforced by the backend's allow-list.** The frontend can't
   bypass it, and other websites can't use the API from their pages.
 - **No tracking or storage** of questions or answers.
+- **Security headers** on every response (`next.config.ts`,
+  [ADR-0002](ADR/0002-security-headers-and-static-csp.md)): a Content
+  Security Policy limiting scripts to this site and network requests to this
+  site and the backend (`connect-src`), no framing (`frame-ancestors 'none'`,
+  `X-Frame-Options`), `nosniff`, a strict referrer policy, and a
+  Permissions-Policy disabling camera, microphone and geolocation.
 - `poweredByHeader: false` hides the framework banner.
 
 ## 8. Testing strategy
@@ -189,7 +230,7 @@ design.
 | -------------------- | -------------------------------- | -------------------------------------------------------------------------------------------- |
 | Unit                 | Vitest                           | `lib/` logic: configuration parsing, error mapping, Retry-After parsing, contract validation |
 | Component            | React Testing Library + jsdom    | Rendering and behaviour of components, with `fetch` mocked                                   |
-| Manual integration   | Local backend + `curl` / browser | CORS and the real contract (done for F1, see CHANGELOG)                                      |
+| Manual integration   | Local backend + `curl` / browser | CORS, real contract, headers, end-to-end flow in headless Chrome (see CHANGELOG)             |
 | End-to-end (planned) | Playwright                       | Full user flows against a running backend                                                    |
 
 Tests never use `.env.local` (cleared in `vitest.config.mts`) and never call
@@ -197,8 +238,12 @@ the real backend.
 
 ## 9. Roadmap
 
-| Step | Scope                                                                                                 |
-| ---- | ----------------------------------------------------------------------------------------------------- |
-| F1 ✓ | Project setup, configuration, typed API client, connection indicator                                  |
-| F2 ✓ | Chat interface: question form, message list, loading state, suggested questions                       |
-| F3   | Status badges, expandable sources, error and rate-limit states, accessibility, docs, deployment notes |
+| Step | Scope                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------- |
+| F1 ✓ | Project setup, configuration, typed API client, connection indicator                                     |
+| F2 ✓ | Chat interface: question form, message list, loading state, suggested questions                          |
+| F3 ✓ | Status badges, expandable sources, retry, error pages, security headers, accessibility, deployment guide |
+
+Later (product roadmap, needs backend work first): conversation history,
+HR-facing profile pages, job-description matching, dashboards, and
+Playwright end-to-end tests in CI.

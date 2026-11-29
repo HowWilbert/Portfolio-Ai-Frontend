@@ -9,9 +9,10 @@ This repository is the user interface only. Answers are produced by the
 backend, [`portfolio-ai-backend`](../portfolio-ai-backend) (FastAPI,
 PostgreSQL + pgvector, Voyage embeddings, Groq LLM).
 
-> **Status:** F1 (setup and backend connection) and F2 (chat interface) are
-> complete. F3 (answer status, sources, refined error states, deployment)
-> is next. See [CHANGELOG.md](CHANGELOG.md).
+> **Status:** v0.1.0. The recruiter chat MVP is complete: questions,
+> answers with a status label and verified sources, friendly errors with
+> retry, security headers, and a Vercel deployment guide. See
+> [CHANGELOG.md](CHANGELOG.md).
 
 ## Tech stack
 
@@ -22,7 +23,7 @@ PostgreSQL + pgvector, Voyage embeddings, Groq LLM).
 | UI        | React 19, Tailwind CSS 4                                        |
 | Tests     | Vitest, React Testing Library, jsdom                            |
 | Quality   | ESLint (`eslint-config-next`), Prettier                         |
-| Hosting   | Vercel (planned)                                                |
+| Hosting   | Vercel ([deployment guide](docs/DEPLOYMENT.md))                 |
 
 The reasoning behind these choices is in
 [docs/ADR](docs/ADR/README.md).
@@ -81,10 +82,13 @@ src/
 ├── app/                  # Next.js App Router: routes, layout, global styles
 │   ├── layout.tsx        # HTML shell, fonts, page metadata
 │   ├── page.tsx          # Home page (/)
+│   ├── error.tsx         # Fallback for unexpected rendering errors
+│   ├── not-found.tsx     # 404 page
 │   └── globals.css       # Tailwind and theme variables (light/dark)
 ├── components/           # React components (+ colocated *.test.tsx)
 │   ├── BackendStatus.tsx # Backend connection indicator
-│   └── chat/             # ChatPanel, MessageList, MessageItem, ChatInput, SuggestedQuestions
+│   └── chat/             # ChatPanel, MessageList, MessageItem, StatusBadge, SourceList,
+│                         # ChatInput, SuggestedQuestions
 ├── hooks/
 │   └── useChat.ts        # Conversation state and the single in-flight request
 ├── lib/                  # Framework-independent logic
@@ -95,7 +99,9 @@ src/
 └── test/                 # Test helpers (mock config, JSON responses)
 docs/
 ├── ARCHITECTURE.md       # How the frontend works and talks to the backend
+├── DEPLOYMENT.md         # Vercel deployment, CORS, verification, rollback
 └── ADR/                  # Architecture Decision Records
+next.config.ts            # Security headers (CSP etc.) and Next.js options
 ```
 
 ## How it connects to the backend
@@ -134,6 +140,7 @@ components.
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, data flow, error handling
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): deploying to Vercel
 - [docs/ADR/](docs/ADR/README.md): architecture decisions
 - [CONTRIBUTING.md](CONTRIBUTING.md): workflow, conventions, commit messages
 - [CHANGELOG.md](CHANGELOG.md): changes per milestone
