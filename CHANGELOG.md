@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — F2: chat interface (2026-11-29)
+
+- Chat panel on the home page: suggested starter questions, conversation
+  list, loading indicator ("Searching ...'s profile...") and a sticky
+  question input with an AI disclaimer.
+- `useChat` hook: conversation state, one question at a time, cancellation on
+  unmount, no persistence.
+- `ChatInput`: Enter to send, Shift+Enter for a new line, IME-safe,
+  1,000-character limit with a counter near the limit; typing allowed while
+  an answer is pending.
+- Friendly, non-technical messages for every API error
+  (`src/lib/errorMessages.ts`), including exact wait times when
+  `Retry-After` is readable.
+- Accessibility: `role="log"` conversation with speaker prefixes for screen
+  readers, `role="status"` loading indicator, labelled input, visible focus.
+- 26 new tests (70 total): input behaviour, conversation flow and order,
+  single in-flight request, errors, cancellation, HTML never rendered.
+
+### Verified
+
+- Production build: home page still prerendered as static HTML.
+- Layout checked in headless Chrome at desktop (1280 px) and narrow (500 px)
+  widths, dark mode.
+
 ### Added — F1: project setup and backend connection (2026-11-29)
 
 - Next.js 16 (App Router) project with TypeScript strict mode, Tailwind CSS

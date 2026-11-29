@@ -9,8 +9,9 @@ This repository is the user interface only. Answers are produced by the
 backend, [`portfolio-ai-backend`](../portfolio-ai-backend) (FastAPI,
 PostgreSQL + pgvector, Voyage embeddings, Groq LLM).
 
-> **Status:** F1 (project setup and backend connection) is complete. The chat
-> interface comes in F2. See [CHANGELOG.md](CHANGELOG.md).
+> **Status:** F1 (setup and backend connection) and F2 (chat interface) are
+> complete. F3 (answer status, sources, refined error states, deployment)
+> is next. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Tech stack
 
@@ -82,10 +83,15 @@ src/
 │   ├── page.tsx          # Home page (/)
 │   └── globals.css       # Tailwind and theme variables (light/dark)
 ├── components/           # React components (+ colocated *.test.tsx)
-│   └── BackendStatus.tsx # Backend connection indicator
+│   ├── BackendStatus.tsx # Backend connection indicator
+│   └── chat/             # ChatPanel, MessageList, MessageItem, ChatInput, SuggestedQuestions
+├── hooks/
+│   └── useChat.ts        # Conversation state and the single in-flight request
 ├── lib/                  # Framework-independent logic
 │   ├── api.ts            # Typed backend client: requests, errors, validation
-│   └── config.ts         # Validated public configuration
+│   ├── config.ts         # Validated public configuration
+│   ├── errorMessages.ts  # Friendly wording for every API error
+│   └── suggestions.ts    # Starter questions
 └── test/                 # Test helpers (mock config, JSON responses)
 docs/
 ├── ARCHITECTURE.md       # How the frontend works and talks to the backend
@@ -99,7 +105,7 @@ The browser calls the backend directly. There is no server-side proxy:
 ```text
 Browser (Next.js page) ──HTTPS + CORS──▶ portfolio-ai-backend
    GET  /health          connection indicator
-   POST /api/v1/chat     questions (F2)
+   POST /api/v1/chat     questions
 ```
 
 Every failure (backend down, rate limit, timeout, malformed response) becomes

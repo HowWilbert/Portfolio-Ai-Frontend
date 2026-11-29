@@ -45,6 +45,7 @@ hiding an `unverified` status.
 | ----------------- | ------------------- | ----------------------------------------------------------------------------------------- |
 | Routes and layout | `src/app/`          | Server Components by default; compose components; no data-fetching logic                  |
 | Components        | `src/components/`   | Presentational and interactive UI; `"use client"` only where needed; tests colocated      |
+| Hooks             | `src/hooks/`        | Stateful client logic shared by components (e.g. `useChat`)                               |
 | API client        | `src/lib/api.ts`    | The **only** module that calls `fetch`. Typed contract, runtime validation, error mapping |
 | Configuration     | `src/lib/config.ts` | The **only** module that reads `process.env`. Validates values once                       |
 | Test helpers      | `src/test/`         | Mock config and response builders; never imported by app code                             |
@@ -106,7 +107,60 @@ callers can ignore it.
 CORS configuration doesn't expose that header to JavaScript. Until it does,
 `retryAfterSeconds` is `null` and the UI uses a generic wait message.
 
-## 5. Configuration
+## 5. Chat interface
+
+### Component tree
+
+```text
+page.tsx (Server Component, static)
+├── BackendStatus              GET /health indicator
+└── ChatPanel                  owns useChat()
+    ├── SuggestedQuestions     before the first message
+    ├── MessageList            role="log"; auto-scrolls; loading indicator
+    │   └── MessageItem        user / assistant / error message
+    └── ChatInput              textarea + Send (sticky at the bottom)
+```
+
+### State (`useChat`)
+
+- `messages`: a discriminated union of `user`, `assistant` (the full
+  `ChatAnswer`, so F3 can show status and sources) and `error` (friendly text
+  only).
+- `pending`: true while one question is in flight.
+- **One question at a time.** The in-flight request is tracked in a ref, so
+  even two submissions within one render can't start two requests. The
+  backend's limits are low (a few questions per minute) and answers would
+  otherwise arrive out of order. Users can type the next question while
+  waiting.
+- **Cancellation.** Unmounting aborts the request, and its late result is
+  dropped.
+- **No persistence.** The conversation lives only in memory; a reload starts
+  over. Nothing is written to `localStorage`, cookies or analytics.
+- **No conversation memory on the backend.** Each question is answered on its
+  own, so a follow-up like "what about the second one?" lacks context. The UI
+  says so under the input, and the suggested questions are self-contained.
+
+### Input behaviour
+
+| Action                  | Result                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| Enter                   | Send (ignored while an IME is composing, e.g. Japanese or Chinese input)      |
+| Shift+Enter             | New line                                                                      |
+| Empty / whitespace-only | Send disabled                                                                 |
+| 800+ characters         | Counter shown (`850 / 1000`); hard limit 1,000 (`maxLength`, matches backend) |
+| While pending           | Typing allowed; sending disabled; text kept                                   |
+
+### Accessibility
+
+- The conversation is an ordered list with `role="log"`, so screen readers
+  announce new messages. Each message has a visually hidden speaker prefix
+  ("You asked:", "Assistant:", "Error:").
+- The loading indicator uses `role="status"`; its animated dots are
+  `aria-hidden`.
+- The textarea has a (visually hidden) label; buttons have visible focus
+  outlines; colours meet contrast in light and dark mode.
+
+## 6. Configuration
 
 | Variable                     | Read in                | Validation                                                           |
 | ---------------------------- | ---------------------- | -------------------------------------------------------------------- |
@@ -118,7 +172,7 @@ environment needs its own build. They are visible to anyone, which is
 acceptable because they hold no secrets: the backend URL is public by
 design.
 
-## 6. Security
+## 7. Security
 
 - **No secrets in the frontend.** API keys for Voyage and Groq exist only on
   the backend.
@@ -126,10 +180,10 @@ design.
   React's escaping; `dangerouslySetInnerHTML` is not used.
 - **CORS is enforced by the backend's allow-list.** The frontend can't
   bypass it, and other websites can't use the API from their pages.
-- **No tracking or storage** of questions or answers in F1.
+- **No tracking or storage** of questions or answers.
 - `poweredByHeader: false` hides the framework banner.
 
-## 7. Testing strategy
+## 8. Testing strategy
 
 | Level                | Tooling                          | Scope                                                                                        |
 | -------------------- | -------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -141,10 +195,10 @@ design.
 Tests never use `.env.local` (cleared in `vitest.config.mts`) and never call
 the real backend.
 
-## 8. Roadmap
+## 9. Roadmap
 
 | Step | Scope                                                                                                 |
 | ---- | ----------------------------------------------------------------------------------------------------- |
 | F1 ✓ | Project setup, configuration, typed API client, connection indicator                                  |
-| F2   | Chat interface: question form, message list, loading state, suggested questions                       |
+| F2 ✓ | Chat interface: question form, message list, loading state, suggested questions                       |
 | F3   | Status badges, expandable sources, error and rate-limit states, accessibility, docs, deployment notes |
