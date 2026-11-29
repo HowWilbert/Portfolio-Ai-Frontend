@@ -54,6 +54,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    serverActions: {
+      // Admin uploads go through Server Actions (docs/ADR/0003). This is the
+      // hard ceiling: the backend's 10 MB limit plus multipart overhead. The
+      // configured ADMIN_MAX_UPLOAD_MB (default 4) is enforced in the app,
+      // and Vercel itself caps requests at 4.5 MB.
+      bodySizeLimit: "11mb",
+    },
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

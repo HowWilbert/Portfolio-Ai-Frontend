@@ -9,7 +9,13 @@ export type AuditEvent =
   | "admin.login.succeeded"
   | "admin.login.failed"
   | "admin.login.rate_limited"
-  | "admin.logout";
+  | "admin.logout"
+  | "admin.document.uploaded"
+  | "admin.document.upload_failed"
+  | "admin.document.replaced"
+  | "admin.document.replace_failed"
+  | "admin.document.deleted"
+  | "admin.document.delete_failed";
 
 export function audit(
   event: AuditEvent,
