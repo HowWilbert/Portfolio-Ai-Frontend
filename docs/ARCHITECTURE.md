@@ -1,0 +1,150 @@
+# Frontend Architecture
+
+How the Portfolio AI frontend is structured and how it talks to the backend.
+Keep this document up to date when the design changes. Decisions with
+alternatives are recorded in [ADR/](ADR/README.md).
+
+## 1. Responsibilities
+
+The frontend **presents** answers. It never produces or changes them.
+
+| The frontend does                                         | The frontend does not                     |
+| --------------------------------------------------------- | ----------------------------------------- |
+| Collect a recruiter's question and send it to the backend | Call AI models or hold any API keys       |
+| Show the answer, its status and its verified sources      | Change, summarise or "improve" answers    |
+| Explain errors and rate limits in plain language          | Show raw backend errors or stack traces   |
+| Make the trust level of each answer visible               | Store questions, answers or personal data |
+
+Grounding, citation verification, rate limiting and data minimisation are
+enforced by the backend. The frontend must not weaken them, for example by
+hiding an `unverified` status.
+
+## 2. System context
+
+```text
+┌────────────────────────┐     HTTPS, JSON, CORS      ┌──────────────────────────┐
+│ Recruiter's browser    │ ─────────────────────────▶ │ portfolio-ai-backend     │
+│  Next.js app (static   │   GET  /health             │  FastAPI (Render)        │
+│  HTML + client JS)     │   POST /api/v1/chat        │  ├─ PostgreSQL+pgvector  │
+│  served by Vercel      │ ◀───────────────────────── │  ├─ Voyage (embeddings)  │
+└────────────────────────┘   {answer,status,sources}  │  └─ Groq (LLM)           │
+                                                       └──────────────────────────┘
+```
+
+- The page is **prerendered as static HTML** at build time (`○ Static` in
+  `next build`). No server-side code runs per request.
+- Interactive parts are Client Components (`"use client"`) that call the
+  backend from the browser.
+- The browser calls the backend **directly**, not through a Next.js proxy,
+  so the backend's per-visitor rate limit sees each visitor's real IP
+  ([ADR-0001](ADR/0001-nextjs-frontend-with-direct-api-calls.md)).
+
+## 3. Code organisation
+
+| Layer             | Location            | Rules                                                                                     |
+| ----------------- | ------------------- | ----------------------------------------------------------------------------------------- |
+| Routes and layout | `src/app/`          | Server Components by default; compose components; no data-fetching logic                  |
+| Components        | `src/components/`   | Presentational and interactive UI; `"use client"` only where needed; tests colocated      |
+| API client        | `src/lib/api.ts`    | The **only** module that calls `fetch`. Typed contract, runtime validation, error mapping |
+| Configuration     | `src/lib/config.ts` | The **only** module that reads `process.env`. Validates values once                       |
+| Test helpers      | `src/test/`         | Mock config and response builders; never imported by app code                             |
+
+## 4. API client (`src/lib/api.ts`)
+
+### Contract
+
+Types mirror the backend's public schema (`portfolio-ai-backend`,
+`src/portfolio_ai/schemas/chat.py`, documented in
+`docs/06-api/API_SPECIFICATION.md`):
+
+```ts
+POST /api/v1/chat   { message: string }            // 1..1000 characters
+→ 200 { answer: string,
+        status: "answered" | "partially_answered" | "not_found" | "unverified",
+        sources: { type: "profile" | "document", title: string,
+                   location: string | null, quote: string }[] }
+→ error { error: { code: string, message: string, details?: [...] } }
+```
+
+**Runtime validation:** TypeScript types disappear at runtime, so
+`isChatAnswer()` checks every response before it reaches the UI. A response
+that breaks the contract (for example after a backend change) becomes an
+`unexpected` error instead of a broken page.
+
+### Request rules
+
+- No cookies or credentials (`credentials: "omit"`): the public chat needs
+  none, and the backend disallows them.
+- `cache: "no-store"`: answers are never cached by the browser or Next.js.
+- Timeouts: chat 60 s, health 10 s (`AbortSignal.timeout`), combined with an
+  optional caller signal (`AbortSignal.any`) so unmounted components cancel
+  their requests.
+- Questions are trimmed and length-checked before sending, matching the
+  backend's limit and saving requests.
+
+### Error model
+
+Every failure becomes an `ApiError` with a `kind`. The UI maps kinds to
+messages. Backend `message` strings are never shown to users.
+
+| Kind               | Trigger                                               | Meaning for the user                        |
+| ------------------ | ----------------------------------------------------- | ------------------------------------------- |
+| `not_configured`   | `NEXT_PUBLIC_API_BASE_URL` missing or invalid         | Site misconfigured (operator problem)       |
+| `invalid_question` | Empty or too long; HTTP 422                           | Rephrase or shorten the question            |
+| `rate_limited`     | HTTP 429                                              | This visitor asked too many questions; wait |
+| `busy`             | HTTP 503 `llm_rate_limited`                           | AI capacity used up for now; try later      |
+| `unavailable`      | Other HTTP 503                                        | Chat not available (server configuration)   |
+| `provider_error`   | HTTP 502                                              | AI provider failed; try again               |
+| `network`          | `fetch` rejected (server down, wrong URL, CORS block) | Can't reach the assistant                   |
+| `timeout`          | No response within the timeout                        | Took too long; try again                    |
+| `unexpected`       | Any other status, or a response breaking the contract | Something went wrong                        |
+
+A request cancelled by the caller (`AbortError`) is re-thrown unchanged so
+callers can ignore it.
+
+**Retry-After:** the backend sends `Retry-After` with 429 responses, but its
+CORS configuration doesn't expose that header to JavaScript. Until it does,
+`retryAfterSeconds` is `null` and the UI uses a generic wait message.
+
+## 5. Configuration
+
+| Variable                     | Read in                | Validation                                                           |
+| ---------------------------- | ---------------------- | -------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_BASE_URL`   | `config.apiBaseUrl`    | Must be an `http(s)` URL; trailing slashes removed; otherwise `null` |
+| `NEXT_PUBLIC_CANDIDATE_NAME` | `config.candidateName` | Trimmed; empty means `null`                                          |
+
+`NEXT_PUBLIC_*` values are inlined at build time, so each deployment
+environment needs its own build. They are visible to anyone, which is
+acceptable because they hold no secrets: the backend URL is public by
+design.
+
+## 6. Security
+
+- **No secrets in the frontend.** API keys for Voyage and Groq exist only on
+  the backend.
+- **No HTML injection.** Answers and quotes are rendered as text through
+  React's escaping; `dangerouslySetInnerHTML` is not used.
+- **CORS is enforced by the backend's allow-list.** The frontend can't
+  bypass it, and other websites can't use the API from their pages.
+- **No tracking or storage** of questions or answers in F1.
+- `poweredByHeader: false` hides the framework banner.
+
+## 7. Testing strategy
+
+| Level                | Tooling                          | Scope                                                                                        |
+| -------------------- | -------------------------------- | -------------------------------------------------------------------------------------------- |
+| Unit                 | Vitest                           | `lib/` logic: configuration parsing, error mapping, Retry-After parsing, contract validation |
+| Component            | React Testing Library + jsdom    | Rendering and behaviour of components, with `fetch` mocked                                   |
+| Manual integration   | Local backend + `curl` / browser | CORS and the real contract (done for F1, see CHANGELOG)                                      |
+| End-to-end (planned) | Playwright                       | Full user flows against a running backend                                                    |
+
+Tests never use `.env.local` (cleared in `vitest.config.mts`) and never call
+the real backend.
+
+## 8. Roadmap
+
+| Step | Scope                                                                                                 |
+| ---- | ----------------------------------------------------------------------------------------------------- |
+| F1 ✓ | Project setup, configuration, typed API client, connection indicator                                  |
+| F2   | Chat interface: question form, message list, loading state, suggested questions                       |
+| F3   | Status badges, expandable sources, error and rate-limit states, accessibility, docs, deployment notes |
