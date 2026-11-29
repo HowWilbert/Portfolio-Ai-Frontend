@@ -5,7 +5,11 @@
  * milliseconds, which makes brute-forcing a stolen hash slow and expensive.
  * Stored format (one line, safe for environment variables):
  *
- *     scrypt$<N>$<r>$<p>$<salt, base64url>$<hash, base64url>
+ *     scrypt:<N>:<r>:<p>:<salt, base64url>:<hash, base64url>
+ *
+ * Colons, not the more common "$": Next.js expands "$NAME" inside .env
+ * files (and shells do inside double quotes), which would silently cut a
+ * "$"-separated hash short.
  *
  * Deliberately has no `server-only` import, so the CLI script
  * (scripts/hash-password.ts) can use it with plain Node. It can't reach a
@@ -57,7 +61,7 @@ export async function hashPassword(password: string): Promise<string> {
     PARAMS.p,
     salt.toString("base64url"),
     key.toString("base64url"),
-  ].join("$");
+  ].join(":");
 }
 
 interface ParsedHash {
@@ -70,7 +74,7 @@ interface ParsedHash {
 
 /** Parse a stored hash; null if it is malformed or uses unsafe parameters. */
 export function parsePasswordHash(stored: string): ParsedHash | null {
-  const parts = stored.trim().split("$");
+  const parts = stored.trim().split(":");
   if (parts.length !== 6 || parts[0] !== "scrypt") return null;
   const [N, r, p] = parts.slice(1, 4).map(Number);
   const salt = Buffer.from(parts[4], "base64url");
