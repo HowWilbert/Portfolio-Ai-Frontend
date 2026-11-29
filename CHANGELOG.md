@@ -34,6 +34,8 @@ All notable changes to this project are documented here. The format follows
   attributes and `Max-Age=0`.
 - Unconfigured `/admin` returned 200 (streamed 404 content); the access
   check moved into `proxy.ts` so it returns a real 404.
+- The password hash uses `:` separators instead of `$`: Next.js expands
+  `$NAME` in `.env` files, which cut a `$`-separated hash down to "scrypt".
 
 ### Verified (A1)
 

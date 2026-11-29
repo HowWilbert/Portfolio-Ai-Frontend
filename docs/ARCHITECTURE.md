@@ -220,7 +220,8 @@ Browser ──(session cookie)──▶ proxy.ts ──▶ admin page / Server A
 ### Authentication
 
 - **Password:** scrypt (N=2^15, r=8, p=1, 16-byte salt, 32-byte key),
-  stored as `scrypt$N$r$p$salt$hash` in `ADMIN_PASSWORD_HASH`. Created with
+  stored as `scrypt:N:r:p:salt:hash` in `ADMIN_PASSWORD_HASH` (colons, not
+  `$`: Next.js expands `$NAME` inside `.env` files). Created with
   `npm run admin:hash-password` (hidden input, minimum 12 characters).
   Verification is constant-time; the slow hash runs even when the username
   is wrong, so timing doesn't reveal which part failed.

@@ -132,6 +132,9 @@ is unchanged:
 - **The session cookie is deleted by overwriting it** with the same
   attributes and `Max-Age=0`. Browsers ignore a `__Host-` Set-Cookie without
   `Secure`, so a plain delete left the session active.
+- **The password hash format is `scrypt:N:r:p:salt:hash`** (colons). Next.js
+  expands `$NAME` inside `.env` files, so the usual `$`-separated format was
+  silently truncated.
 
 ## Consequences
 
