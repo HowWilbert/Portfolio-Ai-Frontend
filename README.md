@@ -10,7 +10,8 @@ backend, [`portfolio-ai-backend`](../portfolio-ai-backend) (FastAPI,
 PostgreSQL + pgvector, Voyage embeddings, Groq LLM).
 
 > **Status:** v0.1.0 recruiter chat MVP complete. Admin dashboard in
-> progress: A1 (secure sign-in) done, A2 (documents) next. See
+> progress: A1 (secure sign-in) and A2 (document management) done, A3
+> (inspect and test) next. See
 > [CHANGELOG.md](CHANGELOG.md).
 
 ## Tech stack
@@ -62,9 +63,10 @@ variable.
 
 ### Admin dashboard (optional)
 
-The owner's area at **`/admin`** for managing documents (in progress: A1
-secure sign-in is done; see [the plan](docs/plans/admin-dashboard.md)). It
-is disabled (404) until these **server-only** variables are set:
+The owner's area at **`/admin`**: sign in, then upload, replace and delete
+the PDF/DOCX documents the assistant answers from (up to 4 MB each by
+default; see [the plan](docs/plans/admin-dashboard.md)). It is disabled
+(404) until these **server-only** variables are set:
 
 | Variable              | Purpose                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------ |

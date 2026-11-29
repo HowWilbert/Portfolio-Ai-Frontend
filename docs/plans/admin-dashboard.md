@@ -2,7 +2,7 @@
 
 |                     |                                                                          |
 | ------------------- | ------------------------------------------------------------------------ |
-| **Status**          | Approved 2026-11-29; A1 complete, A2 next                                |
+| **Status**          | Approved 2026-11-29; A1 and A2 complete, A3 next                         |
 | **Date**            | 2026-11-29                                                               |
 | **Decision record** | [ADR-0003](../ADR/0003-admin-dashboard-authentication.md)                |
 | **Scope**           | Frontend only; uses existing backend admin endpoints, no backend changes |

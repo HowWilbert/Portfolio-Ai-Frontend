@@ -240,12 +240,48 @@ Browser ──(session cookie)──▶ proxy.ts ──▶ admin page / Server A
 - **CSRF:** Next.js checks that Server Action requests come from the same
   origin; `SameSite=Strict` adds a second layer.
 
+### Document management (A2)
+
+```text
+/admin?candidate=<id>
+├── CandidateTabs          links, selection in the URL (hidden with one candidate)
+├── UploadDocumentForm     file + type + optional title  -> uploadDocumentAction
+└── DocumentList           one row per document
+    └── DocumentRowActions Replace (new file, same id/title/type) | Delete (inline confirmation)
+                           -> replaceDocumentAction / deleteDocumentAction
+```
+
+- **Validation twice:** `validateUploadFile()` (`src/lib/documents.ts`)
+  checks type (.pdf/.docx) and size (`ADMIN_MAX_UPLOAD_MB`) in the browser,
+  so no request is wasted, and again in the Server Action. The actions also
+  validate ids (UUID only, so ids can't alter backend URL paths), document
+  type and title length (zod). The backend then checks the real file
+  contents.
+- **Forms aren't cleared on failure:** they submit through
+  `startTransition`, because React resets a `<form action>` after every
+  submission (even a failed one). They are reset only after success.
+- **After a change**, the action calls `refresh()` (`next/cache`), so the
+  list re-renders from the backend.
+- **Data minimisation:** the Data Access Layer's zod schema keeps only the
+  fields the UI shows. `sha256` and the embedding model and dimensions never
+  reach the browser.
+- **Errors:** every backend error code maps to a specific message
+  (`adminErrorMessage()`); raw backend text is never shown. A timeout says
+  the change may still complete and suggests refreshing.
+- **Limits:** Server Action bodies up to 11 MB (`next.config.ts`; the
+  backend's 10 MB plus multipart overhead). The configured cap (default
+  4 MB) is enforced in the app, and Vercel caps requests at 4.5 MB.
+- **Delete** asks for confirmation inline and focuses Cancel, so Enter can't
+  delete by accident.
+
 ### Privacy and logging
 
 Admin pages send `X-Robots-Tag: noindex, nofollow` and `Cache-Control:
 no-store`. Audit events (`admin.login.succeeded|failed|rate_limited`,
-`admin.logout`) are JSON lines in the server log with time, client IP and
-username, never passwords, tokens or keys.
+`admin.logout`, `admin.document.uploaded|replaced|deleted` and their
+`*_failed` variants with the backend error code) are JSON lines in the
+server log with time, client IP or username, and document id and file
+name, never passwords, tokens, keys or document contents.
 
 ## 7. Configuration
 
@@ -304,7 +340,7 @@ Admin dashboard ([plan](plans/admin-dashboard.md),
 | Step | Scope                                                                           |
 | ---- | ------------------------------------------------------------------------------- |
 | A1 ✓ | Secure admin access: login/logout, sessions, access gate, rate limit, audit log |
-| A2   | Document management: list, upload, replace, delete                              |
+| A2 ✓ | Document management: list, upload, replace, delete                              |
 | A3   | Document detail (chunks), "Test the assistant", release v0.2.0                  |
 
 Later (product roadmap, needs backend work first): conversation history,

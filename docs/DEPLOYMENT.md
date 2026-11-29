@@ -66,6 +66,11 @@ These are read at **request time**, so a change takes effect after a
 redeploy or restart, without a rebuild. Server-side admin calls go
 server-to-server, so they don't need the backend's CORS settings.
 
+**Uploads take time:** extracting text and creating embeddings can take up
+to a minute (longer when Voyage's free-tier rate limit triggers retries).
+Check that the project's function **max duration** (Settings → Functions)
+allows at least 120 seconds.
+
 **Emergency sign-out of all sessions:** change `SESSION_SECRET` and
 redeploy. **Change the password:** generate a new hash, replace
 `ADMIN_PASSWORD_HASH` and redeploy.
@@ -105,8 +110,8 @@ Open the production URL and check:
 - [ ] On a phone: the layout fits the screen and the input stays at the
       bottom.
 - [ ] Admin (if enabled): `/admin` redirects to `/admin/login`; signing in
-      shows "Connected to the admin API"; signing out returns to the login
-      page. If admin is disabled, `/admin` returns 404.
+      shows the Documents page with your documents; signing out returns to
+      the login page. If admin is disabled, `/admin` returns 404.
 
 Check the security headers:
 

@@ -6,6 +6,35 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — A2: document management (2026-11-29)
+
+- Documents page at `/admin`: candidate switcher (`?candidate=<id>`),
+  upload form (PDF/DOCX, document type, optional title), document list with
+  type, format, pages, size, chunk count and last update.
+- Replace (new file; same id, title and type) and Delete (inline
+  confirmation, Cancel focused) per document.
+- Validation in the browser and again in Server Actions (file type and size,
+  UUID ids, document type, title length); forms keep their values on failure.
+- Specific messages for every backend error (duplicate, too large, wrong
+  type, encrypted, scanned/empty, over processing limits, embedding
+  failures, missing documents, credentials, timeouts).
+- Data Access Layer: list, upload, replace and delete endpoints; internal
+  fields (sha256, embedding details) are dropped before reaching the
+  browser.
+- Audit log events for uploads, replacements and deletions, including
+  failures.
+- `serverActions.bodySizeLimit` set to 11 MB; configured cap (default 4 MB)
+  enforced in the app.
+- 61 new tests (213 total).
+
+### Verified (A2)
+
+- Browser end-to-end against the local backend with a fictional document
+  and the Jordan Sample test candidate: 13 checks (client-side rejection of
+  a wrong type and an oversized file without any request, upload with real
+  embeddings, list update, form reset, duplicate message, replace, delete
+  with confirmation), with no browser errors.
+
 ### Added — A1: secure admin access (2026-11-29)
 
 - `/admin` area for the site owner, behind a server-side login
