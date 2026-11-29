@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError, type ApiErrorKind } from "@/lib/api";
-import { errorMessage } from "@/lib/errorMessages";
+import { errorMessage, isRetryable } from "@/lib/errorMessages";
 
 const KINDS: ApiErrorKind[] = [
   "not_configured",
@@ -52,5 +52,16 @@ describe("errorMessage", () => {
         errorMessage(new ApiError("rate_limited", { retryAfterSeconds })),
       ).toContain("about a minute");
     }
+  });
+});
+
+describe("isRetryable", () => {
+  it.each(KINDS)("%s", (kind) => {
+    const expected = kind !== "invalid_question" && kind !== "not_configured";
+    expect(isRetryable(new ApiError(kind))).toBe(expected);
+  });
+
+  it("allows retrying unknown errors", () => {
+    expect(isRetryable(new Error("boom"))).toBe(true);
   });
 });

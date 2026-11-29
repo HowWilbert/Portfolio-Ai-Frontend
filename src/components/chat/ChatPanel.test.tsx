@@ -124,9 +124,9 @@ describe("ChatPanel", () => {
     const items = within(screen.getByRole("log")).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "You asked:Question one",
-      "Assistant:Answer one",
+      expect.stringMatching(/^Assistant:.*Answer one$/),
       "You asked:Question two",
-      "Assistant:Answer two",
+      expect.stringMatching(/^Assistant:.*Answer two$/),
     ]);
   });
 
@@ -170,5 +170,85 @@ describe("ChatPanel", () => {
       await screen.findByText('<img src=x onerror="alert(1)"> plain'),
     ).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("shows the answer's status and its sources", async () => {
+    askMock.mockResolvedValue({
+      answer: "The CPI is 8.42.",
+      status: "answered",
+      sources: [
+        {
+          type: "profile",
+          title: "Education: Bachelor of Technology",
+          location: null,
+          quote: "CPI 8.42",
+        },
+        {
+          type: "document",
+          title: "Resume",
+          location: "page 1",
+          quote: "CPI: 8.42 / 10",
+        },
+      ],
+    });
+    const { user, input } = setup();
+    await user.type(input, "CPI?{Enter}");
+
+    expect(await screen.findByText("Verified answer")).toBeInTheDocument();
+    expect(screen.getByText("Show 2 sources")).toBeInTheDocument();
+    expect(screen.getByText("CPI: 8.42 / 10")).toBeInTheDocument();
+  });
+
+  it("offers Try again on a failed question and replaces the error", async () => {
+    askMock
+      .mockRejectedValueOnce(new ApiError("network"))
+      .mockResolvedValueOnce(ANSWER);
+    const { user, input } = setup();
+
+    await user.type(input, "What is the candidate studying?{Enter}");
+    await screen.findByText(/Couldn't reach the assistant/);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText(ANSWER.answer)).toBeInTheDocument();
+    expect(askMock).toHaveBeenCalledTimes(2);
+    expect(askMock).toHaveBeenLastCalledWith(
+      "What is the candidate studying?",
+      expect.anything(),
+    );
+    // The error is gone and the question appears only once.
+    expect(
+      screen.queryByText(/Couldn't reach the assistant/),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText("What is the candidate studying?")).toHaveLength(
+      1,
+    );
+  });
+
+  it("doesn't offer Try again when retrying can't help", async () => {
+    askMock.mockRejectedValue(new ApiError("invalid_question"));
+    const { user, input } = setup();
+    await user.type(input, "Hi{Enter}");
+    await screen.findByText(/Please enter a question/);
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers Try again only on the latest error", async () => {
+    askMock
+      .mockRejectedValueOnce(new ApiError("timeout"))
+      .mockResolvedValueOnce(ANSWER);
+    const { user, input } = setup();
+
+    await user.type(input, "First{Enter}");
+    await screen.findByText(/took too long/);
+    await user.type(input, "Second{Enter}");
+    await screen.findByText(ANSWER.answer);
+
+    // The old error stays visible but can no longer be retried.
+    expect(screen.getByText(/took too long/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+    ).not.toBeInTheDocument();
   });
 });

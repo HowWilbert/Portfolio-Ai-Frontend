@@ -13,7 +13,7 @@ interface ChatPanelProps {
 
 /** The recruiter chat: conversation, starter questions and question input. */
 export function ChatPanel({ candidateName }: ChatPanelProps) {
-  const { messages, pending, send } = useChat();
+  const { messages, pending, send, retry } = useChat();
   const empty = messages.length === 0 && !pending;
 
   return (
@@ -29,6 +29,7 @@ export function ChatPanel({ candidateName }: ChatPanelProps) {
             messages={messages}
             pending={pending}
             candidateName={candidateName}
+            onRetry={retry}
           />
         )}
       </div>

@@ -3,12 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { askQuestion, type ChatAnswer } from "@/lib/api";
-import { errorMessage } from "@/lib/errorMessages";
+import { errorMessage, isRetryable } from "@/lib/errorMessages";
 
 export type ChatMessage =
   | { id: string; role: "user"; text: string }
   | { id: string; role: "assistant"; answer: ChatAnswer }
-  | { id: string; role: "error"; text: string };
+  | {
+      id: string;
+      role: "error";
+      text: string;
+      /** The question that failed, so it can be retried. */
+      question: string;
+      /** False when retrying can't help (e.g. an invalid question). */
+      retryable: boolean;
+    };
+
+export type ErrorChatMessage = Extract<ChatMessage, { role: "error" }>;
 
 export interface UseChat {
   messages: ChatMessage[];
@@ -20,6 +30,12 @@ export interface UseChat {
    * its input.
    */
   send: (text: string) => boolean;
+  /**
+   * Ask a failed question again: the error message is replaced by the new
+   * attempt (no duplicate question bubble). Returns false if a question is
+   * pending or the error isn't retryable.
+   */
+  retry: (message: ErrorChatMessage) => boolean;
 }
 
 /**
@@ -47,18 +63,11 @@ export function useChat(): UseChat {
     [],
   );
 
-  const send = useCallback((text: string): boolean => {
-    const question = text.trim();
-    if (!question || inFlight.current) return false;
-
+  /** Ask the backend and append the answer (or a friendly error). */
+  const request = useCallback((question: string) => {
     const controller = new AbortController();
     inFlight.current = controller;
     const newId = () => String(++nextId.current);
-
-    setMessages((current) => [
-      ...current,
-      { id: newId(), role: "user", text: question },
-    ]);
     setPending(true);
 
     askQuestion(question, { signal: controller.signal })
@@ -68,18 +77,43 @@ export function useChat(): UseChat {
           id: newId(),
           role: "error",
           text: errorMessage(error),
+          question,
+          retryable: isRetryable(error),
         }),
       )
       .then((reply) => {
-        // Unmounted (or superseded) in the meantime: drop the result.
+        // Unmounted in the meantime: drop the result.
         if (inFlight.current !== controller) return;
         inFlight.current = null;
         setMessages((current) => [...current, reply]);
         setPending(false);
       });
-
-    return true;
   }, []);
 
-  return { messages, pending, send };
+  const send = useCallback(
+    (text: string): boolean => {
+      const question = text.trim();
+      if (!question || inFlight.current) return false;
+      const id = String(++nextId.current);
+      setMessages((current) => [
+        ...current,
+        { id, role: "user", text: question },
+      ]);
+      request(question);
+      return true;
+    },
+    [request],
+  );
+
+  const retry = useCallback(
+    (message: ErrorChatMessage): boolean => {
+      if (!message.retryable || inFlight.current) return false;
+      setMessages((current) => current.filter((m) => m.id !== message.id));
+      request(message.question);
+      return true;
+    },
+    [request],
+  );
+
+  return { messages, pending, send, retry };
 }

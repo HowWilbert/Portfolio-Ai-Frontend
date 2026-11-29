@@ -44,3 +44,14 @@ export function errorMessage(error: unknown): string {
   }
   return MESSAGES[error.kind];
 }
+
+/** Errors that asking again can't fix: the question or the site setup. */
+const NOT_RETRYABLE: ReadonlySet<ApiErrorKind> = new Set([
+  "invalid_question",
+  "not_configured",
+]);
+
+/** Whether offering "Try again" makes sense for this error. */
+export function isRetryable(error: unknown): boolean {
+  return !(error instanceof ApiError && NOT_RETRYABLE.has(error.kind));
+}

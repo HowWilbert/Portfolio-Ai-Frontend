@@ -16,7 +16,7 @@ const LABELS: Record<Status, string> = {
 
 const DOT_CLASSES: Record<Status, string> = {
   not_configured: "bg-amber-500",
-  checking: "bg-zinc-400 animate-pulse",
+  checking: "bg-zinc-400 motion-safe:animate-pulse",
   online: "bg-emerald-500",
   offline: "bg-red-500",
 };
