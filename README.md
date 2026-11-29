@@ -9,9 +9,8 @@ This repository is the user interface only. Answers are produced by the
 backend, [`portfolio-ai-backend`](../portfolio-ai-backend) (FastAPI,
 PostgreSQL + pgvector, Voyage embeddings, Groq LLM).
 
-> **Status:** v0.1.0. The recruiter chat MVP is complete: questions,
-> answers with a status label and verified sources, friendly errors with
-> retry, security headers, and a Vercel deployment guide. See
+> **Status:** v0.1.0 recruiter chat MVP complete. Admin dashboard in
+> progress: A1 (secure sign-in) done, A2 (documents) next. See
 > [CHANGELOG.md](CHANGELOG.md).
 
 ## Tech stack
@@ -61,6 +60,32 @@ variable.
 > They are **public** (never put secrets here) and fixed at **build time**:
 > restart `npm run dev` or rebuild after changing them.
 
+### Admin dashboard (optional)
+
+The owner's area at **`/admin`** for managing documents (in progress: A1
+secure sign-in is done; see [the plan](docs/plans/admin-dashboard.md)). It
+is disabled (404) until these **server-only** variables are set:
+
+| Variable              | Purpose                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `ADMIN_USERNAME`      | Admin login name                                                                     |
+| `ADMIN_PASSWORD_HASH` | scrypt hash from `npm run admin:hash-password` (never the password)                  |
+| `SESSION_SECRET`      | 32+ random bytes for signing sessions: `openssl rand -base64 32`                     |
+| `ADMIN_API_KEY`       | Same value as the backend's `ADMIN_API_KEY`                                          |
+| `API_BASE_URL`        | Optional; backend URL for server-side calls (defaults to `NEXT_PUBLIC_API_BASE_URL`) |
+| `ADMIN_MAX_UPLOAD_MB` | Optional; upload cap, default 4                                                      |
+
+Set up locally:
+
+```bash
+npm run admin:hash-password          # prompts twice (hidden), prints ADMIN_PASSWORD_HASH=...
+openssl rand -base64 32              # value for SESSION_SECRET
+# add the four variables to .env.local, restart npm run dev, open /admin
+```
+
+How it is secured: [ADR-0003](docs/ADR/0003-admin-dashboard-authentication.md)
+and [ARCHITECTURE § Admin dashboard](docs/ARCHITECTURE.md#6-admin-dashboard).
+
 ## Scripts
 
 | Command                           | What it does                                                     |
@@ -74,6 +99,7 @@ variable.
 | `npm run typecheck`               | TypeScript compiler, no output                                   |
 | `npm run format` / `format:check` | Format with Prettier / check formatting                          |
 | `npm run check`                   | Lint, typecheck, format check and tests: run before every commit |
+| `npm run admin:hash-password`     | Generate `ADMIN_PASSWORD_HASH` (hidden prompt)                   |
 
 ## Project structure
 
@@ -84,9 +110,11 @@ src/
 │   ├── page.tsx          # Home page (/)
 │   ├── error.tsx         # Fallback for unexpected rendering errors
 │   ├── not-found.tsx     # 404 page
-│   └── globals.css       # Tailwind and theme variables (light/dark)
+│   ├── globals.css       # Tailwind and theme variables (light/dark)
+│   └── admin/            # Owner area: login, protected pages, Server Actions (actions.ts)
 ├── components/           # React components (+ colocated *.test.tsx)
 │   ├── BackendStatus.tsx # Backend connection indicator
+│   ├── admin/            # Admin UI (LoginForm, ...)
 │   └── chat/             # ChatPanel, MessageList, MessageItem, StatusBadge, SourceList,
 │                         # ChatInput, SuggestedQuestions
 ├── hooks/
@@ -96,10 +124,16 @@ src/
 │   ├── config.ts         # Validated public configuration
 │   ├── errorMessages.ts  # Friendly wording for every API error
 │   └── suggestions.ts    # Starter questions
-└── test/                 # Test helpers (mock config, JSON responses)
+├── server/               # SERVER-ONLY: admin config, password, sessions, rate limit,
+│                         # audit log, adminApi.ts (Data Access Layer: only holder of the admin key)
+├── proxy.ts              # Admin access gate (404 / redirect before rendering)
+└── test/                 # Test helpers (mock config, admin env, JSON responses)
+scripts/
+└── hash-password.ts      # npm run admin:hash-password
 docs/
 ├── ARCHITECTURE.md       # How the frontend works and talks to the backend
 ├── DEPLOYMENT.md         # Vercel deployment, CORS, verification, rollback
+├── plans/                # Plans for upcoming work (admin dashboard)
 └── ADR/                  # Architecture Decision Records
 next.config.ts            # Security headers (CSP etc.) and Next.js options
 ```

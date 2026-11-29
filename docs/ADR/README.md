@@ -21,7 +21,7 @@ The numbers are independent.
 | ----------------------------------------------------- | ----------------------------------------------------------------------- | -------- |
 | [0001](0001-nextjs-frontend-with-direct-api-calls.md) | Next.js frontend in a separate repository, calling the backend directly | Accepted |
 | [0002](0002-security-headers-and-static-csp.md)       | Security headers and a static Content Security Policy (no nonces)       | Accepted |
-| [0003](0003-admin-dashboard-authentication.md)        | Admin dashboard in the Next.js app, behind a server-side login          | Proposed |
+| [0003](0003-admin-dashboard-authentication.md)        | Admin dashboard in the Next.js app, behind a server-side login          | Accepted |
 
 ## Template
 

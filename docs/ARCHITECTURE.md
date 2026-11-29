@@ -41,14 +41,16 @@ hiding an `unverified` status.
 
 ## 3. Code organisation
 
-| Layer             | Location            | Rules                                                                                     |
-| ----------------- | ------------------- | ----------------------------------------------------------------------------------------- |
-| Routes and layout | `src/app/`          | Server Components by default; compose components; no data-fetching logic                  |
-| Components        | `src/components/`   | Presentational and interactive UI; `"use client"` only where needed; tests colocated      |
-| Hooks             | `src/hooks/`        | Stateful client logic shared by components (e.g. `useChat`)                               |
-| API client        | `src/lib/api.ts`    | The **only** module that calls `fetch`. Typed contract, runtime validation, error mapping |
-| Configuration     | `src/lib/config.ts` | The **only** module that reads `process.env`. Validates values once                       |
-| Test helpers      | `src/test/`         | Mock config and response builders; never imported by app code                             |
+| Layer             | Location            | Rules                                                                                                            |
+| ----------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Routes and layout | `src/app/`          | Server Components by default; compose components; no data-fetching logic                                         |
+| Components        | `src/components/`   | Presentational and interactive UI; `"use client"` only where needed; tests colocated                             |
+| Hooks             | `src/hooks/`        | Stateful client logic shared by components (e.g. `useChat`)                                                      |
+| API client        | `src/lib/api.ts`    | The **only** module that calls `fetch`. Typed contract, runtime validation, error mapping                        |
+| Configuration     | `src/lib/config.ts` | The **only** module that reads `NEXT_PUBLIC_*` values. Validates values once                                     |
+| Server-only code  | `src/server/`       | Admin config, sessions, password hashing, Data Access Layer. Never imported by Client Components (`server-only`) |
+| Admin access gate | `src/proxy.ts`      | Runs before rendering for `/admin/*`: 404 / redirects with real status codes                                     |
+| Test helpers      | `src/test/`         | Mock config and response builders; never imported by app code                                                    |
 
 ## 4. API client (`src/lib/api.ts`)
 
@@ -195,7 +197,56 @@ the backend verified.
 - Animations (loading dots, connection pulse) run only when the user hasn't
   asked for reduced motion (`motion-safe:`).
 
-## 6. Configuration
+## 6. Admin dashboard
+
+The owner's area at `/admin` ([ADR-0003](ADR/0003-admin-dashboard-authentication.md),
+[plan](plans/admin-dashboard.md)). Unlike the static chat page, admin routes
+are rendered per request (`ƒ` in `next build`).
+
+```text
+Browser ──(session cookie)──▶ proxy.ts ──▶ admin page / Server Action ──▶ src/server/adminApi.ts ──(X-Admin-API-Key)──▶ Backend
+                              404 / 307     verifySession()                 verifySession() + key
+```
+
+### Defence in depth
+
+| Layer                                        | What it checks                                                                                     | Why it exists                                                                                                                        |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `proxy.ts`                                   | Config present (else **404**); session token valid (else **307** to login, invalid cookie cleared) | Runs **before** streaming starts, so status codes are real (a `notFound()` inside a streamed page can't change the 200 already sent) |
+| Protected layout and every page              | `verifySession()`                                                                                  | Layouts don't re-run on client navigation; pages must check themselves                                                               |
+| Every Server Action                          | Input validation (zod) + `verifySession()` (or credential check for login)                         | Server Actions are public HTTP endpoints                                                                                             |
+| `src/server/adminApi.ts` (Data Access Layer) | `verifySession()` before every backend call                                                        | The only holder of `ADMIN_API_KEY`: a missed check elsewhere still can't reach data                                                  |
+
+### Authentication
+
+- **Password:** scrypt (N=2^15, r=8, p=1, 16-byte salt, 32-byte key),
+  stored as `scrypt$N$r$p$salt$hash` in `ADMIN_PASSWORD_HASH`. Created with
+  `npm run admin:hash-password` (hidden input, minimum 12 characters).
+  Verification is constant-time; the slow hash runs even when the username
+  is wrong, so timing doesn't reveal which part failed.
+- **Errors:** one generic message for any wrong credentials.
+- **Rate limit:** 5 failed attempts per IP per 15 minutes (in memory, per
+  server instance, best effort).
+- **Session:** HS256 JWT (`jose`) with only `sub`, `iss`, `aud`, `iat`,
+  `exp` (8 hours, absolute). Verified with a fixed algorithm, issuer,
+  audience and username, so changing `ADMIN_USERNAME` or `SESSION_SECRET`
+  ends existing sessions.
+- **Cookie:** `__Host-admin_session` in production (`admin_session` on
+  http://localhost), `HttpOnly`, `Secure` (production), `SameSite=Strict`,
+  `Path=/`, `Max-Age` 8 h. Deleted by overwriting it with the same
+  attributes and `Max-Age=0`; browsers ignore a `__Host-` deletion without
+  `Secure`.
+- **CSRF:** Next.js checks that Server Action requests come from the same
+  origin; `SameSite=Strict` adds a second layer.
+
+### Privacy and logging
+
+Admin pages send `X-Robots-Tag: noindex, nofollow` and `Cache-Control:
+no-store`. Audit events (`admin.login.succeeded|failed|rate_limited`,
+`admin.logout`) are JSON lines in the server log with time, client IP and
+username, never passwords, tokens or keys.
+
+## 7. Configuration
 
 | Variable                     | Read in                | Validation                                                           |
 | ---------------------------- | ---------------------- | -------------------------------------------------------------------- |
@@ -207,10 +258,12 @@ environment needs its own build. They are visible to anyone, which is
 acceptable because they hold no secrets: the backend URL is public by
 design.
 
-## 7. Security
+## 8. Security
 
-- **No secrets in the frontend.** API keys for Voyage and Groq exist only on
-  the backend.
+- **No secrets in the browser.** Voyage and Groq keys exist only on the
+  backend. The admin key and session secret exist only on the Next.js
+  server (`src/server/`); a build check confirmed they appear in no browser
+  bundle.
 - **No HTML injection.** Answers and quotes are rendered as text through
   React's escaping; `dangerouslySetInnerHTML` is not used.
 - **CORS is enforced by the backend's allow-list.** The frontend can't
@@ -224,7 +277,7 @@ design.
   Permissions-Policy disabling camera, microphone and geolocation.
 - `poweredByHeader: false` hides the framework banner.
 
-## 8. Testing strategy
+## 9. Testing strategy
 
 | Level                | Tooling                          | Scope                                                                                        |
 | -------------------- | -------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -236,7 +289,7 @@ design.
 Tests never use `.env.local` (cleared in `vitest.config.mts`) and never call
 the real backend.
 
-## 9. Roadmap
+## 10. Roadmap
 
 | Step | Scope                                                                                                    |
 | ---- | -------------------------------------------------------------------------------------------------------- |
@@ -244,10 +297,14 @@ the real backend.
 | F2 ✓ | Chat interface: question form, message list, loading state, suggested questions                          |
 | F3 ✓ | Status badges, expandable sources, retry, error pages, security headers, accessibility, deployment guide |
 
-Next: **admin dashboard** (A1 secure access, A2 document management, A3
-inspect and test), planned in
-[plans/admin-dashboard.md](plans/admin-dashboard.md) with
-[ADR-0003](ADR/0003-admin-dashboard-authentication.md).
+Admin dashboard ([plan](plans/admin-dashboard.md),
+[ADR-0003](ADR/0003-admin-dashboard-authentication.md)):
+
+| Step | Scope                                                                           |
+| ---- | ------------------------------------------------------------------------------- |
+| A1 ✓ | Secure admin access: login/logout, sessions, access gate, rate limit, audit log |
+| A2   | Document management: list, upload, replace, delete                              |
+| A3   | Document detail (chunks), "Test the assistant", release v0.2.0                  |
 
 Later (product roadmap, needs backend work first): conversation history,
 HR-facing profile pages, job-description matching, dashboards, and

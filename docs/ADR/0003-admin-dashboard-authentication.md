@@ -1,6 +1,6 @@
 # ADR-0003: Admin dashboard in the Next.js app, behind a server-side login
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 
 ## Context
@@ -117,6 +117,21 @@ Browser ──(HTTPS, session cookie)──▶ Next.js server (Vercel) ──(X-
 | Separate admin app or repository                                                                              | Duplicates tooling, configuration and deployment for a few pages.                                                                                                                                                                        |
 | Direct browser → backend uploads (to avoid the 4.5 MB limit)                                                  | Needs a backend change (short-lived upload tokens and CORS for the admin header). Revisit with backend authentication.                                                                                                                   |
 | Database-backed sessions                                                                                      | Needs a database for the frontend; stateless signed cookies are enough for one admin with 8-hour sessions.                                                                                                                               |
+
+## Implementation notes (A1, 2026-11-29)
+
+Refinements found while implementing and verifying A1. The decision itself
+is unchanged:
+
+- **`proxy.ts` verifies the session token and returns 404 when admin isn't
+  configured**, instead of only checking whether the cookie exists. Pages
+  stream, so a `notFound()` or `redirect()` during rendering can't change
+  the HTTP status (it stays 200). The proxy runs before rendering and so
+  sends real 404/307 responses. The page, Server Action and Data Access
+  Layer checks remain.
+- **The session cookie is deleted by overwriting it** with the same
+  attributes and `Max-Age=0`. Browsers ignore a `__Host-` Set-Cookie without
+  `Secure`, so a plain delete left the session active.
 
 ## Consequences
 

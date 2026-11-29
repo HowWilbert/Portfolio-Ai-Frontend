@@ -17,8 +17,17 @@
   responses) at runtime.
 - **Server Components by default;** add `"use client"` only to components that
   need state, effects or browser APIs.
-- **One responsibility per module:** only `src/lib/api.ts` calls `fetch`; only
-  `src/lib/config.ts` reads `process.env`.
+- **One responsibility per module:** only `src/lib/api.ts` calls the public
+  API from the browser; only `src/lib/config.ts` reads `NEXT_PUBLIC_*`
+  values; only `src/server/adminApi.ts` calls admin endpoints.
+- **Server-only code lives in `src/server/`** and starts with
+  `import "server-only"` (except the few pure modules `proxy.ts` and scripts
+  need). Never import it from a Client Component.
+- **Every admin page, Server Action and Data Access Layer function verifies
+  the session itself** (`verifySession()`); never rely on `proxy.ts` or a
+  layout alone.
+- **Secrets never get the `NEXT_PUBLIC_` prefix** and are never logged
+  (log variable names, not values).
 - **Never show raw errors to users:** map `ApiError.kind` to a friendly
   message.
 - **Accessibility:** semantic HTML, labelled controls, `role="status"` /

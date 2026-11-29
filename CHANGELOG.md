@@ -6,6 +6,43 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added — A1: secure admin access (2026-11-29)
+
+- `/admin` area for the site owner, behind a server-side login
+  ([ADR-0003](docs/ADR/0003-admin-dashboard-authentication.md)):
+  - scrypt password hash (`npm run admin:hash-password`, hidden prompt,
+    12+ characters), constant-time checks, one generic error message
+  - 8-hour signed session cookie (`jose`, HS256): `__Host-` prefix,
+    `HttpOnly`, `Secure`, `SameSite=Strict`
+  - login rate limit: 5 failures per IP per 15 minutes
+  - `proxy.ts` access gate with real status codes: 404 when not configured,
+    307 to the login page without a valid session
+  - Data Access Layer (`src/server/adminApi.ts`) as the only holder of the
+    backend admin key; every call verifies the session
+  - audit log lines for logins, failures, rate limiting and logouts
+  - `noindex` and `no-store` on admin pages
+- Admin overview page showing the server-side connection to the backend
+  admin API.
+- New server-only variables documented in `.env.example`, README and
+  DEPLOYMENT; new dependencies `jose`, `server-only`, `zod`.
+- 57 new tests (150 total).
+
+### Fixed during A1 verification
+
+- Sign out now really deletes the `__Host-` session cookie. Browsers ignore
+  a deletion without `Secure`, so it is deleted by overwriting with the same
+  attributes and `Max-Age=0`.
+- Unconfigured `/admin` returned 200 (streamed 404 content); the access
+  check moved into `proxy.ts` so it returns a real 404.
+
+### Verified (A1)
+
+- No secret values or names in browser bundles (build with sentinel values,
+  then searched `.next/static`).
+- Browser end-to-end against the local backend: 13 checks (redirects, generic
+  error, login, cookie flags, cookie hidden from JavaScript, tampered cookie
+  rejected, sign out, rate limit), with no browser errors.
+
 ## [0.1.0] - 2026-11-29
 
 First release: the recruiter chat MVP.

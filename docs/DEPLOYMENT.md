@@ -49,6 +49,27 @@ The backend URL also goes into the Content Security Policy (`connect-src`)
 at build time (`next.config.ts`), so the browser may only send requests to
 this site and that backend.
 
+### Admin dashboard variables (optional, server-only)
+
+Leave them all unset to disable `/admin` (it returns 404). To enable it, set
+all four for **Production only** and mark each one **Sensitive**:
+
+| Variable              | Value                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `ADMIN_USERNAME`      | Your admin login name                                                                           |
+| `ADMIN_PASSWORD_HASH` | Output of `npm run admin:hash-password` (run locally; never paste the password itself anywhere) |
+| `SESSION_SECRET`      | `openssl rand -base64 32` (use a different value per environment)                               |
+| `ADMIN_API_KEY`       | The backend's `ADMIN_API_KEY`                                                                   |
+| `ADMIN_MAX_UPLOAD_MB` | Optional, default `4`. Keep at 4 or less on Vercel (4.5 MB request limit)                       |
+
+These are read at **request time**, so a change takes effect after a
+redeploy or restart, without a rebuild. Server-side admin calls go
+server-to-server, so they don't need the backend's CORS settings.
+
+**Emergency sign-out of all sessions:** change `SESSION_SECRET` and
+redeploy. **Change the password:** generate a new hash, replace
+`ADMIN_PASSWORD_HASH` and redeploy.
+
 ## 4. Allow the frontend in the backend's CORS list
 
 On Render, set the backend's `CORS_ALLOWED_ORIGINS` to the exact frontend
@@ -83,6 +104,9 @@ Open the production URL and check:
       found" page.
 - [ ] On a phone: the layout fits the screen and the input stays at the
       bottom.
+- [ ] Admin (if enabled): `/admin` redirects to `/admin/login`; signing in
+      shows "Connected to the admin API"; signing out returns to the login
+      page. If admin is disabled, `/admin` returns 404.
 
 Check the security headers:
 
