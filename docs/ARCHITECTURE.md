@@ -244,6 +244,11 @@ the real backend.
 | F2 ✓ | Chat interface: question form, message list, loading state, suggested questions                          |
 | F3 ✓ | Status badges, expandable sources, retry, error pages, security headers, accessibility, deployment guide |
 
+Next: **admin dashboard** (A1 secure access, A2 document management, A3
+inspect and test), planned in
+[plans/admin-dashboard.md](plans/admin-dashboard.md) with
+[ADR-0003](ADR/0003-admin-dashboard-authentication.md).
+
 Later (product roadmap, needs backend work first): conversation history,
 HR-facing profile pages, job-description matching, dashboards, and
 Playwright end-to-end tests in CI.

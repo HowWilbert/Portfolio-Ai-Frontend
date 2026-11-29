@@ -141,6 +141,7 @@ components.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, data flow, error handling
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): deploying to Vercel
+- [docs/plans/](docs/plans/admin-dashboard.md): plans for upcoming work (admin dashboard)
 - [docs/ADR/](docs/ADR/README.md): architecture decisions
 - [CONTRIBUTING.md](CONTRIBUTING.md): workflow, conventions, commit messages
 - [CHANGELOG.md](CHANGELOG.md): changes per milestone
